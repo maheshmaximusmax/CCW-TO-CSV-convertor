@@ -1,0 +1,1040 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title data-id="th-modified">Modbus CSV Exporter</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0e17;
+    --panel: #0f1623;
+    --border: #1e3a5f;
+    --accent: #00d4ff;
+    --accent2: #00ff9d;
+    --warn: #ff6b35;
+    --text: #c8dff0;
+    --text-dim: #4a6fa5;
+    --glow: 0 0 20px rgba(0,212,255,0.3);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    font-family: 'Rajdhani', sans-serif;
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    overflow-x: hidden;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,212,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,212,255,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: 900px;
+  }
+
+  .header {
+    text-align: center;
+    margin-bottom: 40px;
+  }
+
+  .header .tag {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px;
+    color: var(--accent);
+    letter-spacing: 4px;
+    text-transform: uppercase;
+    opacity: 0.8;
+    display: block;
+    margin-bottom: 10px;
+  }
+
+  .header h1 {
+    font-size: clamp(28px, 6vw, 48px);
+    font-weight: 700;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: #fff;
+    line-height: 1.1;
+  }
+
+  .header h1 span { color: var(--accent); text-shadow: var(--glow); }
+
+  .header p {
+    margin-top: 12px;
+    font-size: 16px;
+    color: var(--text-dim);
+    font-weight: 400;
+  }
+
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 40px;
+    position: relative;
+    box-shadow: 0 0 60px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.05);
+  }
+
+  .card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--accent), var(--accent2), transparent);
+  }
+
+  .upload-zone {
+    border: 2px dashed var(--border);
+    border-radius: 4px;
+    padding: 50px 30px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    position: relative;
+    background: rgba(0,212,255,0.02);
+  }
+
+  .upload-zone:hover, .upload-zone.drag-over {
+    border-color: var(--accent);
+    background: rgba(0,212,255,0.06);
+    box-shadow: var(--glow);
+  }
+
+  .upload-zone input[type="file"] {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+    width: 100%;
+    height: 100%;
+  }
+
+  .upload-icon {
+    width: 56px; height: 56px;
+    margin: 0 auto 16px;
+    border: 2px solid var(--accent);
+    border-radius: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--accent);
+  }
+
+  .upload-icon svg { width: 28px; height: 28px; }
+
+  .upload-zone h3 {
+    font-size: 20px;
+    font-weight: 600;
+    letter-spacing: 1px;
+    color: #fff;
+    margin-bottom: 8px;
+  }
+
+  .upload-zone p { font-size: 14px; color: var(--text-dim); font-family: 'Share Tech Mono', monospace; }
+
+  .upload-zone .ext-badge {
+    display: inline-block;
+    margin-top: 16px;
+    padding: 4px 12px;
+    border: 1px solid var(--accent2);
+    color: var(--accent2);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 12px;
+    letter-spacing: 2px;
+    border-radius: 2px;
+  }
+
+  .status-area { margin-top: 24px; display: none; }
+  .status-area.visible { display: block; }
+
+  .status-bar {
+    background: rgba(0,0,0,0.4);
+    border: 1px solid var(--border);
+    border-radius: 2px;
+    padding: 14px 18px;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 13px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .status-bar.success { border-color: var(--accent2); color: var(--accent2); }
+  .status-bar.error { border-color: var(--warn); color: var(--warn); }
+  .status-bar.processing { border-color: var(--accent); color: var(--accent); }
+
+  .dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; background: currentColor; }
+  .dot.pulse { animation: pulse 1s infinite; }
+
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.2; } }
+
+  .stats-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 16px; }
+
+  .stat-box {
+    background: rgba(0,0,0,0.3);
+    border: 1px solid var(--border);
+    padding: 14px 18px;
+    border-radius: 2px;
+  }
+
+  .stat-box .label {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 10px;
+    color: var(--text-dim);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-bottom: 4px;
+  }
+
+  .stat-box .value { font-size: 22px; font-weight: 700; color: var(--accent); }
+
+  .download-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    width: 100%;
+    margin-top: 20px;
+    padding: 18px;
+    background: transparent;
+    border: 2px solid var(--accent2);
+    color: var(--accent2);
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    cursor: pointer;
+    border-radius: 2px;
+    transition: all 0.3s ease;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .download-btn::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: var(--accent2);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 0.3s ease;
+    z-index: 0;
+  }
+
+  .download-btn:hover::before { transform: scaleX(1); }
+  .download-btn:hover { color: #0a0e17; }
+  .download-btn span, .download-btn svg { position: relative; z-index: 1; }
+  .download-btn svg { width: 20px; height: 20px; }
+
+  .reset-btn {
+    display: block;
+    width: 100%;
+    margin-top: 12px;
+    padding: 12px;
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--text-dim);
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    cursor: pointer;
+    border-radius: 2px;
+    transition: all 0.2s ease;
+  }
+
+  .reset-btn:hover { border-color: var(--text-dim); color: var(--text); }
+
+  .preview-section {
+    margin-top: 20px;
+    border: 1px solid var(--border);
+    border-radius: 2px;
+    overflow: hidden;
+    display: none;
+  }
+
+  .preview-section.visible { display: block; }
+
+  .preview-header {
+    background: rgba(0,212,255,0.08);
+    border-bottom: 1px solid var(--border);
+    padding: 10px 16px;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px;
+    color: var(--accent);
+    letter-spacing: 2px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .preview-table-wrap { overflow-x: auto; max-height: 420px; overflow-y: auto; }
+
+  table { width: 100%; border-collapse: collapse; font-family: 'Share Tech Mono', monospace; font-size: 12px; }
+
+  th {
+    background: #0b111c;
+    color: var(--accent);
+    padding: 8px 16px;
+    text-align: left;
+    letter-spacing: 2px;
+    font-size: 10px;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    box-shadow: 0 1px 0 var(--border), 0 -1px 0 #0b111c;
+  }
+
+  td { padding: 7px 16px; color: var(--text); border-bottom: 1px solid rgba(30,58,95,0.5); }
+  tr:hover td { background: rgba(0,212,255,0.04); }
+
+  .footer {
+    margin-top: 24px;
+    text-align: center;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px;
+    color: var(--text-dim);
+    letter-spacing: 1px;
+  }
+
+  /* ---------- EDITOR ---------- */
+  .editor-toolbar {
+    display: flex; gap: 8px; flex-wrap: wrap; align-items: center;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border);
+    background: rgba(0,0,0,0.25);
+  }
+  .tool-input {
+    flex: 1; min-width: 140px;
+    background: rgba(0,0,0,0.4);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 12px;
+    padding: 7px 10px;
+    border-radius: 2px;
+    outline: none;
+  }
+  .tool-input:focus { border-color: var(--accent); }
+  .tool-btn {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--accent);
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 13px; font-weight: 700; letter-spacing: 1px;
+    text-transform: uppercase;
+    padding: 7px 12px;
+    cursor: pointer; border-radius: 2px;
+    transition: all 0.2s ease;
+    white-space: nowrap;
+  }
+  .tool-btn:hover:not(:disabled) { border-color: var(--accent); background: rgba(0,212,255,0.08); }
+  .tool-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+  .tool-btn.danger { color: var(--warn); }
+  .tool-btn.danger:hover:not(:disabled) { border-color: var(--warn); background: rgba(255,107,53,0.08); }
+
+  .filename-wrap { display: flex; align-items: center; gap: 6px; width: 100%; }
+  .filename-wrap label {
+    font-family: 'Share Tech Mono', monospace; font-size: 10px;
+    color: var(--text-dim); letter-spacing: 2px; text-transform: uppercase;
+  }
+
+  #editTable td { padding: 3px 6px; }
+  #editTable th { padding: 10px 14px; }
+  #editTable thead { position: relative; z-index: 10; }
+  #editTable td.idx { color: var(--text-dim); width: 48px; text-align: right; font-size: 11px; }
+  #editTable td.act { width: 44px; text-align: center; }
+  #editTable th.idx { width: 48px; text-align: right; }
+  .edit-cell {
+    width: 100%;
+    background: transparent;
+    border: 1px solid transparent;
+    color: var(--text);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 12px;
+    padding: 5px 8px;
+    border-radius: 2px;
+    outline: none;
+  }
+  .edit-cell:hover { border-color: var(--border); }
+  .edit-cell:focus { border-color: var(--accent); background: rgba(0,212,255,0.08); }
+  .edit-cell.invalid { border-color: var(--warn); background: rgba(255,107,53,0.08); }
+  tr.changed td.idx { color: var(--accent2); }
+  .del-btn {
+    background: transparent; border: 1px solid transparent;
+    color: var(--text-dim); cursor: pointer; border-radius: 2px;
+    font-size: 16px; line-height: 1; padding: 4px 8px;
+  }
+  .del-btn:hover { color: var(--warn); border-color: var(--warn); }
+  .empty-msg { text-align: center; padding: 24px; color: var(--text-dim); font-family: 'Share Tech Mono', monospace; font-size: 12px; }
+  .badge-mod { color: var(--warn); margin-left: 8px; display: none; }
+  .badge-mod.on { display: inline; }
+
+  .addr-wrap { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; width: 100%; }
+  .addr-wrap label {
+    font-family: 'Share Tech Mono', monospace; font-size: 10px;
+    color: var(--text-dim); letter-spacing: 2px; text-transform: uppercase;
+  }
+  select.tool-input { flex: none; width: auto; min-width: 130px; cursor: pointer; }
+  select.tool-input option { background: #0f1623; color: var(--text); }
+  #addrInfo { font-family: 'Share Tech Mono', monospace; font-size: 11px; color: var(--text-dim); }
+  #addrInfo b { color: var(--accent2); font-weight: normal; }
+  #addrInfo .warnTxt { color: var(--warn); }
+  .edit-cell.unconv { border-color: var(--warn); border-style: dashed; }
+</style>
+<meta property="og:title" content="Modbus CSV Exporter" data-id="th-modified" ><meta name="description" content="Modbus_Converter" data-id="th-modified" ><meta property="og:description" content="Modbus_Converter" data-id="th-modified" ><meta property="og:image" content="https://tiiny.host/assets/logo-purple-bg.png" data-id="th-modified" ><meta property="og:url" content="https://yellow-lee-23.tiiny.site/" data-id="th-modified" ><meta property="og:type" content="website" data-id="th-modified" ><script defer data-domain="yellow-lee-23.tiiny.site" src="https://analytics.tiiny.site/js/plausible.js"></script><script type="text/javascript" src="https://tiiny.host/ad-script.js"></script></head>
+<body>
+
+<div class="container">
+  <div class="header">
+    <span class="tag">// Industrial Automation Tool</span>
+    <h1>Modbus <span>CSV</span> Exporter</h1>
+    <p>Upload any Modbus mapping file (XML, JSON, CSV, Excel, .ccwmod) — edit — download CSV or original format</p>
+  </div>
+
+  <div class="card">
+    <div class="upload-zone" id="uploadZone">
+      <input type="file" id="fileInput">
+      <div class="upload-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"></path>
+          <polyline points="17 8 12 3 7 8"></polyline>
+          <line x1="12" y1="3" x2="12" y2="15"></line>
+        </svg>
+      </div>
+      <h3>Drop your file here</h3>
+      <p>or click to browse</p>
+      <span class="ext-badge">ANY FORMAT</span>
+    </div>
+
+    <div class="status-area" id="statusArea">
+      <div class="status-bar" id="statusBar">
+        <div class="dot" id="statusDot"></div>
+        <span id="statusText"></span>
+      </div>
+      <div class="stats-row" id="statsRow" style="display:none;">
+        <div class="stat-box">
+          <div class="label">Mappings Found</div>
+          <div class="value" id="countVal">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="label">File Name</div>
+          <div class="value" style="font-size:14px; padding-top:4px;" id="fileNameVal">—</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="preview-section" id="previewSection">
+      <div class="preview-header">
+        <span>EDIT MODE — CLICK ANY CELL TO EDIT<span class="badge-mod" id="modBadge">● MODIFIED</span></span>
+        <span id="previewCount"></span>
+      </div>
+      <div class="editor-toolbar">
+        <input type="text" class="tool-input" id="searchBox" placeholder="Search variable or address...">
+        <button class="tool-btn" onclick="addRow()">+ Add Row</button>
+        <button class="tool-btn" id="undoBtn" onclick="undo()" disabled>↶ Undo</button>
+        <button class="tool-btn danger" id="restoreBtn" onclick="restoreOriginal()" disabled>Restore Original</button>
+        <div class="addr-wrap">
+          <label>Variable column</label><select id="vColSel" class="tool-input" onchange="remap()"></select>
+          <label>Address column</label><select id="aColSel" class="tool-input" onchange="remap()"></select>
+        </div>
+        <div class="addr-wrap">
+          <button class="tool-btn" onclick="exportOriginal()">↧ Download in original format</button>
+          <button class="tool-btn" onclick="document.getElementById('csvImport').click()">⇪ Import CSV into this file</button>
+          <input type="file" id="csvImport" style="display:none" accept=".csv,.tsv,.txt">
+          <span id="addrInfo2" style="font-family:'Share Tech Mono',monospace;font-size:11px;color:var(--text-dim)"></span>
+        </div>
+        <div class="addr-wrap">
+          <label for="digitSelect">Address digits</label>
+          <select id="digitSelect" class="tool-input" onchange="applyDigits()">
+            <option value="0">Keep as is</option>
+            <option value="5">Convert to 5 digits</option>
+            <option value="6">Convert to 6 digits</option>
+            <option value="7">Convert to 7 digits</option>
+          </select>
+          <span id="addrInfo"></span>
+        </div>
+        <div class="filename-wrap">
+          <label for="fileNameInput">Save as</label>
+          <input type="text" class="tool-input" id="fileNameInput" spellcheck="false">
+        </div>
+      </div>
+      <div class="preview-table-wrap" id="tableWrap">
+        <table id="editTable">
+          <thead>
+            <tr><th class="idx">#</th><th>VARIABLE</th><th>ADDRESS</th><th></th></tr>
+          </thead>
+          <tbody id="previewBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <button class="download-btn" id="downloadBtn" style="display:none;" onclick="downloadCSV()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"></path>
+        <polyline points="7 10 12 15 17 10"></polyline>
+        <line x1="12" y1="15" x2="12" y2="3"></line>
+      </svg>
+      <span>Download CSV</span>
+    </button>
+
+    <button class="reset-btn" id="resetBtn" style="display:none;" onclick="resetTool()">
+      ↺ &nbsp; Convert Another File
+    </button>
+  </div>
+
+  <div class="footer">CCWMOD → CSV &nbsp;|&nbsp; 100% Client-Side &nbsp;|&nbsp; Your file never leaves your computer</div>
+</div>
+
+<script>
+  let rows = [];            // working (edited) data
+  let originalRows = [];    // untouched copy from the file
+  let undoStack = [];       // snapshots for add/delete
+  let nextId = 1;
+  let outputFileName = 'Modbus_Export.csv';
+  let dirty = false;
+
+  const fileInput = document.getElementById('fileInput');
+  const uploadZone = document.getElementById('uploadZone');
+  const previewBody = document.getElementById('previewBody');
+  const searchBox = document.getElementById('searchBox');
+  const fileNameInput = document.getElementById('fileNameInput');
+
+  uploadZone.addEventListener('dragover', e => { e.preventDefault(); uploadZone.classList.add('drag-over'); });
+  uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('drag-over'));
+  uploadZone.addEventListener('drop', e => {
+    e.preventDefault();
+    uploadZone.classList.remove('drag-over');
+    if (e.dataTransfer.files[0]) processFile(e.dataTransfer.files[0]);
+  });
+
+  fileInput.addEventListener('change', () => {
+    if (fileInput.files[0]) processFile(fileInput.files[0]);
+  });
+
+  window.addEventListener('beforeunload', e => {
+    if (dirty) { e.preventDefault(); e.returnValue = ''; }
+  });
+
+  function setStatus(type, msg) {
+    document.getElementById('statusArea').classList.add('visible');
+    const bar = document.getElementById('statusBar');
+    bar.className = 'status-bar ' + type;
+    document.getElementById('statusText').textContent = msg;
+    const dot = document.getElementById('statusDot');
+    dot.className = 'dot' + (type === 'processing' ? ' pulse' : '');
+  }
+
+  function processFile(file) {
+    if (dirty && !confirm('You have unsaved edits. Loading a new file will discard them. Continue?')) {
+      fileInput.value = '';
+      return;
+    }
+    outputFileName = file.name.replace(/\.[^.]+$/, '') + '.csv';
+    fileNameInput.value = outputFileName;
+    const shortName = file.name.length > 18 ? file.name.substring(0, 16) + '...' : file.name;
+    document.getElementById('fileNameVal').textContent = shortName;
+    setStatus('processing', 'Reading file...');
+    document.getElementById('statsRow').style.display = 'none';
+    document.getElementById('downloadBtn').style.display = 'none';
+    document.getElementById('resetBtn').style.display = 'none';
+    document.getElementById('previewSection').classList.remove('visible');
+
+    const reader = new FileReader();
+    reader.onerror = () => setStatus('error', 'Failed to read file.');
+    if (/\.xlsx?$/i.test(file.name)) {
+      reader.onload = e => loadXlsx(() => parseAndConvert(e.target.result, file, true));
+      reader.readAsArrayBuffer(file);
+    } else {
+      reader.onload = e => setTimeout(() => parseAndConvert(e.target.result, file, false), 100);
+      reader.readAsText(file);
+    }
+  }
+
+  /* ---------------- UNIVERSAL READER ---------------- */
+  let ctx = null; // {kind,text,name,tag,path,delim,cols,records,vKey,aKey,loaded}
+  const SYN_V = /^(variable|var|tag[ _]?name|tag|name|symbol|label|signal|parameter|param|item[ _]?name)$/i;
+  const SYN_A = /addr|register|reg[ _]?no|offset|modbus|location/i;
+
+  function loadXlsx(cb) {
+    if (window.XLSX) return cb();
+    const sc = document.createElement('script');
+    sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+    sc.onload = cb;
+    sc.onerror = () => setStatus('error', 'Excel reading needs internet once (library failed to load). Save as CSV and retry.');
+    document.head.appendChild(sc);
+  }
+  const isRec = el => el.attributes.length >= 2 || (el.children.length >= 2 && Array.from(el.children).every(c => !c.children.length));
+  const recOf = el => { const o = {}; if (el.attributes.length >= 2) Array.from(el.attributes).forEach(a => o[a.name] = a.value); else Array.from(el.children).forEach(c => o[c.tagName] = c.textContent); return o; };
+  const recEls = (doc, tag) => Array.from(doc.getElementsByTagName(tag)).filter(isRec);
+  const unionCols = recs => { const c = []; recs.forEach(r => Object.keys(r).forEach(k => { if (!c.includes(k)) c.push(k); })); return c; };
+  const scoreCols = cols => (cols.some(c => SYN_V.test(c)) && cols.some(c => SYN_A.test(c)) ? 1e6 : 0);
+
+  function parseDelim(text, d) {
+    const out = []; let row = [], f = '', q = false;
+    for (let i = 0; i < text.length; i++) {
+      const ch = text[i];
+      if (q) { if (ch === '"') { if (text[i+1] === '"') { f += '"'; i++; } else q = false; } else f += ch; }
+      else if (ch === '"') q = true;
+      else if (ch === d) { row.push(f); f = ''; }
+      else if (ch === '\n') { row.push(f.replace(/\r$/, '')); out.push(row); row = []; f = ''; }
+      else f += ch;
+    }
+    if (f || row.length) { row.push(f.replace(/\r$/, '')); out.push(row); }
+    return out.filter(r => r.some(x => x.trim() !== ''));
+  }
+  function tableToRecs(text) {
+    const first = text.split('\n')[0];
+    const delim = [',', ';', '\t', '|'].map(d => [d, first.split(d).length]).sort((a, b) => b[1] - a[1])[0][0];
+    const t = parseDelim(text, delim);
+    if (t.length < 2) throw new Error('File has no data rows.');
+    const hdr = t[0].map((h, i) => h.trim() || 'col' + (i + 1));
+    return { delim, cols: hdr, records: t.slice(1).map(r => Object.fromEntries(hdr.map((h, i) => [h, r[i] ?? '']))) };
+  }
+  function findArr(o, path) {
+    let best = null;
+    if (Array.isArray(o) && o.length && o.every(x => x && typeof x === 'object' && !Array.isArray(x))) best = { path, arr: o };
+    if (o && typeof o === 'object') Object.keys(o).forEach(k => { const r = findArr(o[k], path.concat(Array.isArray(o) ? [Number(k)] : [k])); if (r && (!best || r.arr.length > best.arr.length)) best = r; });
+    return best;
+  }
+  function detect(text) {
+    const t = text.replace(/^\uFEFF/, '').trim();
+    if (t[0] === '<') {
+      const doc = new DOMParser().parseFromString(t, 'application/xml');
+      if (doc.querySelector('parsererror')) throw new Error('Invalid XML file.');
+      const g = {};
+      Array.from(doc.getElementsByTagName('*')).filter(isRec).forEach(el => (g[el.tagName] = g[el.tagName] || []).push(el));
+      let best = null, bs = -1;
+      Object.keys(g).forEach(tag => { const recs = g[tag].map(recOf), sc = scoreCols(unionCols(recs)) + recs.length; if (sc > bs) { bs = sc; best = { kind: 'xml', tag, records: recs }; } });
+      if (!best) throw new Error('No repeating records found in this XML.');
+      best.cols = unionCols(best.records); best.text = t; return best;
+    }
+    if (t[0] === '{' || t[0] === '[') {
+      let j; try { j = JSON.parse(t); } catch (e) { throw new Error('Invalid JSON file.'); }
+      const f = findArr(j, []);
+      if (!f) throw new Error('No list of records found in this JSON.');
+      return { kind: 'json', path: f.path, records: f.arr, cols: unionCols(f.arr), text: t };
+    }
+    const d = tableToRecs(t);
+    return { kind: 'text', delim: d.delim, records: d.records, cols: d.cols, text: t };
+  }
+  function pickCols(cols, recs) {
+    let a = cols.find(c => SYN_A.test(c));
+    if (!a) a = cols.find(c => recs.slice(0, 50).filter(r => /^[0134]?\d{3,6}$/.test(String(r[c]).trim())).length >= Math.max(1, Math.min(5, recs.length) * 0.8));
+    let v = cols.find(c => SYN_V.test(c) && c !== a) || cols.find(c => c !== a);
+    return { v, a };
+  }
+  function fillSelects() {
+    ['vColSel', 'aColSel'].forEach(id => {
+      const sel = document.getElementById(id), key = id === 'vColSel' ? ctx.vKey : ctx.aKey;
+      sel.innerHTML = ctx.cols.map(c => '<option' + (c === key ? ' selected' : '') + '>' + escHtml(c) + '</option>').join('');
+    });
+    document.getElementById('addrInfo2').textContent = 'Detected: ' + ctx.kind.toUpperCase() + (ctx.tag ? ' <' + ctx.tag + '> records' : '') + ' — ' + ctx.records.length + ' records';
+  }
+  function loadRows() {
+    nextId = 1; rows = []; ctx.loaded = new Set();
+    ctx.records.forEach((r, i) => {
+      const v = r[ctx.vKey], a = r[ctx.aKey];
+      if (v !== undefined && a !== undefined && String(v).trim() && String(a).trim()) { rows.push({ id: nextId++, variable: String(v), address: String(a), ri: i }); ctx.loaded.add(i); }
+    });
+    originalRows = rows.map(r => ({ ...r })); undoStack = []; dirty = false;
+    searchBox.value = ''; document.getElementById('digitSelect').value = '0';
+  }
+  function showLoaded() {
+    if (!rows.length) { setStatus('error', 'Records found but no rows have both Variable and Address. Pick the correct columns above.'); }
+    else setStatus('success', '✓ Done — ' + rows.length + ' mappings extracted. You can edit them below.');
+    document.getElementById('statsRow').style.display = 'grid';
+    document.getElementById('downloadBtn').style.display = 'flex';
+    document.getElementById('resetBtn').style.display = 'block';
+    document.getElementById('previewSection').classList.add('visible');
+    renderTable(); updateMeta();
+  }
+  function remap() {
+    if (!ctx) return;
+    if (dirty && !confirm('Changing columns reloads the data and discards your edits. Continue?')) { fillSelects(); return; }
+    ctx.vKey = document.getElementById('vColSel').value; ctx.aKey = document.getElementById('aColSel').value;
+    loadRows(); showLoaded();
+  }
+
+  function parseAndConvert(content, file, isBuf) {
+    try {
+      setStatus('processing', 'Detecting format...');
+      let c;
+      if (isBuf) {
+        const wb = XLSX.read(content, { type: 'array' });
+        const recs = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' });
+        if (!recs.length) throw new Error('Excel sheet is empty.');
+        c = { kind: 'xlsx', records: recs, cols: unionCols(recs) };
+      } else c = detect(content);
+      c.name = file.name;
+      const pc = pickCols(c.cols, c.records);
+      c.vKey = pc.v; c.aKey = pc.a;
+      if (!c.aKey) { ctx = c; ctx.vKey = c.cols[0]; ctx.aKey = c.cols[1] || c.cols[0]; loadRows(); fillSelects(); showLoaded(); setStatus('error', 'Could not auto-detect the Address column — please pick the correct columns above.'); return; }
+      ctx = c; loadRows(); fillSelects(); showLoaded();
+    } catch (err) {
+      setStatus('error', 'Error: ' + err.message);
+    }
+  }
+
+  /* ---------------- ORIGINAL FORMAT EXPORT / CSV IMPORT ---------------- */
+  function plan() {
+    const by = new Map(rows.filter(r => r.ri >= 0).map(r => [r.ri, r])), o = [];
+    ctx.records.forEach((_, i) => { if (!ctx.loaded.has(i)) o.push({ i }); else if (by.has(i)) o.push({ i, r: by.get(i) }); });
+    rows.filter(r => r.ri < 0 || r.ri === undefined).forEach(r => o.push({ r }));
+    return o;
+  }
+  const fixAddr = r => normalizeAddr(r.address.trim(), currentDigits()).value.trim();
+  const csvCell = (v, d) => { v = String(v ?? ''); return (v.includes(d) || /["\r\n]/.test(v)) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+
+  function exportOriginal() {
+    if (!ctx) return;
+    if (ctx.kind === 'xlsx') { setStatus('error', 'Excel original-format export is not supported — use Download CSV.'); return; }
+    const L = ctx, items = plan(); let out;
+    if (L.kind === 'xml') {
+      const doc = new DOMParser().parseFromString(L.text, 'application/xml'), els = recEls(doc, L.tag);
+      const set = (el, r) => { [[L.vKey, r.variable.trim()], [L.aKey, fixAddr(r)]].forEach(([k, v]) => { if (el.attributes.length >= 2) el.setAttribute(k, v); else { const c = Array.from(el.children).find(x => x.tagName === k); if (c) c.textContent = v; } }); };
+      const tmpl = els[0].cloneNode(true); let last = els[els.length - 1];
+      const used = new Set(items.filter(x => x.i !== undefined).map(x => x.i));
+      items.forEach(x => {
+        if (x.i !== undefined) { if (x.r) set(els[x.i], x.r); }
+        else { const n = tmpl.cloneNode(true); set(n, x.r); last.parentNode.insertBefore(n, last.nextSibling); last = n; }
+      });
+      els.forEach((el, i) => { if (!used.has(i)) el.parentNode.removeChild(el); });
+      const decl = (L.text.match(/^\s*<\?xml[^>]*\?>/) || [''])[0];
+      out = (decl ? decl + '\n' : '') + new XMLSerializer().serializeToString(doc);
+    } else if (L.kind === 'json') {
+      const root = JSON.parse(L.text); let h = root;
+      L.path.slice(0, -1).forEach(k => h = h[k]);
+      const arr = L.path.length ? h[L.path[L.path.length - 1]] : root;
+      const blank = Object.fromEntries(Object.keys(arr[0]).map(k => [k, typeof arr[0][k] === 'number' ? 0 : '']));
+      const neu = items.map(x => {
+        if (!x.r) return arr[x.i];
+        const o = x.i !== undefined ? arr[x.i] : { ...blank };
+        o[L.vKey] = x.r.variable.trim(); o[L.aKey] = fixAddr(x.r); return o;
+      });
+      if (L.path.length) h[L.path[L.path.length - 1]] = neu; else root.length = 0, neu.forEach(o => root.push(o));
+      out = JSON.stringify(root, null, 2);
+    } else {
+      const d = L.delim;
+      const lines = [L.cols.map(c => csvCell(c, d)).join(d)];
+      items.forEach(x => {
+        const o = x.i !== undefined ? { ...L.records[x.i] } : Object.fromEntries(L.cols.map(c => [c, '']));
+        if (x.r) { o[L.vKey] = x.r.variable.trim(); o[L.aKey] = fixAddr(x.r); }
+        lines.push(L.cols.map(c => csvCell(o[c], d)).join(d));
+      });
+      out = '\uFEFF' + lines.join('\r\n');
+    }
+    const m = L.name.match(/^(.*?)(\.[^.]+)?$/), name = m[1] + '_edited' + (m[2] || '');
+    const url = URL.createObjectURL(new Blob([out], { type: 'text/plain;charset=utf-8' }));
+    const a = document.createElement('a'); a.href = url; a.download = name;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
+    setStatus('success', '✓ Downloaded ' + name + ' (original format, other content kept)');
+  }
+
+  document.getElementById('csvImport').addEventListener('change', e => {
+    const f = e.target.files[0]; e.target.value = '';
+    if (!f || !ctx) return;
+    const r = new FileReader();
+    r.onload = ev => {
+      try {
+        const d = tableToRecs(ev.target.result.replace(/^\uFEFF/, '').trim());
+        const pc = pickCols(d.cols, d.records);
+        if (!pc.a) throw new Error('Could not find Address column in this CSV.');
+        if (!confirm('Replace all ' + rows.length + ' current mappings with ' + d.records.length + ' rows from this CSV? (Undo is available.)')) return;
+        pushUndo();
+        rows = d.records.filter(x => String(x[pc.v] ?? '').trim() && String(x[pc.a] ?? '').trim())
+          .map(x => ({ id: nextId++, variable: String(x[pc.v]), address: String(x[pc.a]), ri: -1 }));
+        dirty = true; renderTable();
+        setStatus('success', '✓ ' + rows.length + ' rows imported from CSV. Use "Download in original format" to write them into the ' + ctx.kind.toUpperCase() + ' structure.');
+      } catch (err) { setStatus('error', 'Error: ' + err.message); }
+    };
+    r.readAsText(f);
+  });
+
+  /* ---------------- EDITOR ---------------- */
+
+  function escapeCsv(val) {
+    if (/[",\r\n]/.test(val)) {
+      return '"' + val.replace(/"/g, '""') + '"';
+    }
+    return val;
+  }
+
+  function escHtml(s) {
+    return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+
+  function escAttr(s) {
+    return escHtml(s).replace(/"/g, '&quot;');
+  }
+
+  function isChanged(r) {
+    const o = originalRows.find(x => x.id === r.id);
+    return !o || o.variable !== r.variable || o.address !== r.address;
+  }
+
+  function renderTable() {
+    const q = searchBox.value.trim().toLowerCase();
+    let html = '';
+    let shown = 0;
+    const L = currentDigits();
+    rows.forEach((r, i) => {
+      if (q && !(r.variable.toLowerCase().includes(q) || r.address.toLowerCase().includes(q))) return;
+      shown++;
+      html += '<tr data-id="' + r.id + '"' + (isChanged(r) ? ' class="changed"' : '') + '>' +
+        '<td class="idx">' + (i + 1) + '</td>' +
+        '<td><input class="edit-cell' + (r.variable.trim() ? '' : ' invalid') + '" data-field="variable" value="' + escAttr(r.variable) + '" spellcheck="false"></td>' +
+        '<td><input class="edit-cell' + (r.address.trim() ? '' : ' invalid') + (L && normalizeAddr(r.address, L).skipped && r.address.trim() ? ' unconv' : '') + '" data-field="address" value="' + escAttr(r.address) + '" spellcheck="false"></td>' +
+        '<td class="act"><button class="del-btn" title="Delete row" data-del="' + r.id + '">✕</button></td>' +
+        '</tr>';
+    });
+    if (!shown) {
+      html = '<tr><td colspan="4" class="empty-msg">' + (q ? 'No rows match your search.' : 'No rows. Click "+ Add Row".') + '</td></tr>';
+    }
+    previewBody.innerHTML = html;
+    updateMeta(shown);
+  }
+
+  function updateMeta(shown) {
+    const q = searchBox.value.trim();
+    document.getElementById('countVal').textContent = rows.length;
+    document.getElementById('previewCount').textContent =
+      (q && shown !== undefined ? shown + ' of ' + rows.length + ' shown' : rows.length + ' rows');
+    document.getElementById('undoBtn').disabled = undoStack.length === 0;
+    document.getElementById('restoreBtn').disabled = !dirty;
+    document.getElementById('modBadge').classList.toggle('on', dirty);
+    updateAddrInfo();
+  }
+
+  function pushUndo() {
+    undoStack.push(JSON.stringify(rows));
+    if (undoStack.length > 100) undoStack.shift();
+  }
+
+  function markDirty() {
+    dirty = JSON.stringify(rows.map(r => [r.variable, r.address])) !==
+            JSON.stringify(originalRows.map(r => [r.variable, r.address]));
+  }
+
+  // live editing — update data as you type (no re-render, so focus is kept)
+  previewBody.addEventListener('input', e => {
+    const input = e.target;
+    if (!input.classList.contains('edit-cell')) return;
+    const tr = input.closest('tr');
+    const row = rows.find(r => r.id === Number(tr.dataset.id));
+    if (!row) return;
+    row[input.dataset.field] = input.value;
+    input.classList.toggle('invalid', !input.value.trim());
+    tr.classList.toggle('changed', isChanged(row));
+    markDirty();
+    updateMeta();
+  });
+
+  // Enter = go to same column in next row
+  previewBody.addEventListener('keydown', e => {
+    if (e.key !== 'Enter' || !e.target.classList.contains('edit-cell')) return;
+    e.preventDefault();
+    const nextTr = e.target.closest('tr').nextElementSibling;
+    if (nextTr) {
+      const nx = nextTr.querySelector('[data-field="' + e.target.dataset.field + '"]');
+      if (nx) { nx.focus(); nx.select(); }
+    }
+  });
+
+  previewBody.addEventListener('click', e => {
+    const btn = e.target.closest('[data-del]');
+    if (!btn) return;
+    pushUndo();
+    const id = Number(btn.dataset.del);
+    rows = rows.filter(r => r.id !== id);
+    markDirty();
+    renderTable();
+  });
+
+  searchBox.addEventListener('input', renderTable);
+
+  // when an address cell is finished editing, auto-convert it to the chosen digit count
+  previewBody.addEventListener('change', e => {
+    const input = e.target;
+    if (!input.classList.contains('edit-cell') || input.dataset.field !== 'address') return;
+    const L = currentDigits();
+    if (!L) return;
+    const row = rows.find(r => r.id === Number(input.closest('tr').dataset.id));
+    if (!row) return;
+    const n = normalizeAddr(row.address, L);
+    if (n.value !== row.address) {
+      row.address = n.value;
+      input.value = n.value;
+      input.closest('tr').classList.toggle('changed', isChanged(row));
+      markDirty();
+      updateMeta();
+    }
+    input.classList.toggle('unconv', n.skipped && !!row.address.trim());
+  });
+
+  fileNameInput.addEventListener('input', () => {
+    outputFileName = fileNameInput.value.trim() || 'Modbus_Export.csv';
+  });
+
+  function addRow() {
+    pushUndo();
+    searchBox.value = '';
+    const r = { id: nextId++, variable: '', address: '' };
+    rows.push(r);
+    markDirty();
+    renderTable();
+    const wrap = document.getElementById('tableWrap');
+    wrap.scrollTop = wrap.scrollHeight;
+    const inp = previewBody.querySelector('tr[data-id="' + r.id + '"] [data-field="variable"]');
+    if (inp) inp.focus();
+  }
+
+  function undo() {
+    if (!undoStack.length) return;
+    rows = JSON.parse(undoStack.pop());
+    markDirty();
+    renderTable();
+  }
+
+  function restoreOriginal() {
+    if (!dirty) return;
+    if (!confirm('Discard ALL your edits and go back to the original data from the file?')) return;
+    pushUndo();
+    rows = originalRows.map(r => ({ ...r }));
+    dirty = false;
+    renderTable();
+  }
+
+  /* ---------------- ADDRESS DIGITS ---------------- */
+
+  function currentDigits() {
+    return Number(document.getElementById('digitSelect').value) || 0;
+  }
+
+  // Modbus address = 1 type digit (0,1,3,4) + register number.
+  // Only ZEROS next to the type digit are added or removed, so nothing real is lost.
+  //   00025 -> 000025 | 40026 -> 400026 | 000025 -> 00025 | 400026 -> 40026
+  function normalizeAddr(addr, L) {
+    const a = (addr || '').trim();
+    if (!L) return { value: addr, skipped: false };
+    if (!/^[0134]\d{3,}$/.test(a)) return { value: addr, skipped: true };   // not a plain Modbus number
+    if (a.length === L) return { value: a, skipped: false };
+    const type = a[0];
+    let rest = a.slice(1);
+    const target = L - 1;
+    if (rest.length < target) {
+      rest = rest.padStart(target, '0');
+    } else {
+      while (rest.length > target && rest[0] === '0') rest = rest.slice(1);
+      if (rest.length > target) return { value: addr, skipped: true };      // would lose real digits -> leave untouched
+    }
+    return { value: type + rest, skipped: false };
+  }
+
+  function updateAddrInfo() {
+    const counts = {};
+    let other = 0;
+    rows.forEach(r => {
+      const a = r.address.trim();
+      if (/^[0134]\d{3,}$/.test(a)) counts[a.length] = (counts[a.length] || 0) + 1;
+      else if (a) other++;
+    });
+    const parts = Object.keys(counts).sort().map(k => '<b>' + counts[k] + '</b> × ' + k + '-digit');
+    let html = parts.length ? 'Detected: ' + parts.join(', ') : 'Detected: —';
+    if (other) html += ' <span class="warnTxt">| ' + other + ' not plain numbers (left as is)</span>';
+    document.getElementById('addrInfo').innerHTML = html;
+  }
+
+  function applyDigits() {
+    const L = currentDigits();
+    if (!L) { renderTable(); return; }
+    const changes = [];
+    let skipped = 0;
+    rows.forEach(r => {
+      if (!r.address.trim()) return;
+      const n = normalizeAddr(r.address, L);
+      if (n.skipped) skipped++;
+      else if (n.value !== r.address) changes.push([r, n.value]);
+    });
+    if (changes.length) {
+      pushUndo();
+      changes.forEach(([r, v]) => { r.address = v; });
+      markDirty();
+    }
+    renderTable();
+    setStatus(skipped ? 'error' : 'success',
+      '✓ ' + changes.length + ' address(es) converted to ' + L + ' digits' +
+      (skipped ? ' — ' + skipped + ' left unchanged (dashed orange cells: not a plain number or would lose digits)' : ''));
+  }
+
+  /* ---------------- DOWNLOAD / RESET ---------------- */
+
+  function downloadCSV() {
+    const clean = rows
+      .map(r => ({ variable: r.variable.trim(), address: normalizeAddr(r.address.trim(), currentDigits()).value.trim() }))
+      .filter(r => r.variable || r.address);
+    const complete = clean.filter(r => r.variable && r.address);
+    const skipped = clean.length - complete.length;
+
+    if (!complete.length) {
+      setStatus('error', 'Nothing to download — no complete rows (both Variable and Address needed).');
+      return;
+    }
+    if (skipped > 0 && !confirm(skipped + ' incomplete row(s) (marked red) will be skipped. Continue download?')) {
+      return;
+    }
+
+    const bom = '\uFEFF';
+    const lines = ['Variable,Address', ...complete.map(r => escapeCsv(r.variable) + ',' + escapeCsv(r.address))];
+    const csvData = bom + lines.join('\r\n');
+
+    let name = (fileNameInput.value.trim() || outputFileName || 'Modbus_Export.csv');
+    if (!/\.csv$/i.test(name)) name += '.csv';
+
+    const blob = new Blob([csvData], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = name;
+    document.body.appendChild(a); a.click();
+    document.body.removeChild(a); URL.revokeObjectURL(url);
+
+    setStatus('success', '✓ Downloaded ' + name + ' — ' + complete.length + ' rows' + (skipped ? ' (' + skipped + ' skipped)' : ''));
+  }
+
+  function resetTool() {
+    if (dirty && !confirm('You have unsaved edits. Discard them and start over?')) return;
+    rows = []; originalRows = []; undoStack = []; dirty = false; ctx = null;
+    fileInput.value = ''; searchBox.value = '';
+    document.getElementById('digitSelect').value = '0';
+    document.getElementById('statusArea').classList.remove('visible');
+    document.getElementById('statsRow').style.display = 'none';
+    document.getElementById('downloadBtn').style.display = 'none';
+    document.getElementById('resetBtn').style.display = 'none';
+    document.getElementById('previewSection').classList.remove('visible');
+    previewBody.innerHTML = '';
+  }
+</script>
+</body>
+</html>
